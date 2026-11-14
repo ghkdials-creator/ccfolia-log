@@ -174,6 +174,7 @@ textarea.it{font:inherit;color:var(--fg);background:var(--bg);border:1px solid v
           <label><input type="checkbox" id="showTime"> 메시지마다 시각 표시</label>
           <label><input type="checkbox" id="showList"> 제목 아래에 회차별 플레이 시간 목록 표시</label>
           <label><input type="checkbox" id="showDice"> 주사위 결과 표시</label>
+          <label><input type="checkbox" id="fixNameColor"> 배경에 비해 너무 밝거나 어두운 이름 색을 자동으로 보정</label>
         </div>
       </section>
 
@@ -284,7 +285,7 @@ function persist(){try{localStorage.setItem(STORE,JSON.stringify(saved));}catch(
 saved.urls=saved.urls||{};saved.narr=saved.narr||{};saved.hide=saved.hide||{};saved.colors=saved.colors||{};
 saved.files=saved.files||{};saved.opts=saved.opts||{};
 
-const defaults={fold:'tistory',theme:'light',narrAlign:'left',avSize:44,group:true,showTime:false,showList:true,showDice:true,embedMode:'auto',bgColor:'#f6f1e7',blogBg:'#ffffff',splitH:6,breakM:60,capKB:5000,styleMode:'css',foldColorOn:false,foldColor:'#ffffff'};
+const defaults={fold:'tistory',theme:'light',narrAlign:'left',avSize:44,group:true,showTime:false,showList:true,showDice:true,embedMode:'auto',bgColor:'#f6f1e7',blogBg:'#ffffff',splitH:6,breakM:60,capKB:5000,styleMode:'css',fixNameColor:false,foldColorOn:false,foldColor:'#ffffff'};
 const opts=Object.assign({},defaults,saved.opts);
 delete opts.embed;
 if(!saved.capV2){if(opts.capKB===800)opts.capKB=5000;saved.capV2=1;}
@@ -310,6 +311,7 @@ function hexRgb(h){h=(h||'#888888').replace('#','');if(h.length===3)h=h.split(''
 function lum([r,g,b]){const f=c=>{c/=255;return c<=.03928?c/12.92:Math.pow((c+.055)/1.055,2.4)};return .2126*f(r)+.7152*f(g)+.0722*f(b);}
 function mix(rgb,to,t){return '#'+rgb.map((c,i)=>Math.round(c+(to[i]-c)*t).toString(16).padStart(2,'0')).join('');}
 function readable(hex,dark){const rgb=hexRgb(hex),L=lum(rgb);
+  if(!opts.fixNameColor)return '#'+rgb.map(c=>c.toString(16).padStart(2,'0')).join('');
   if(!dark&&L>.42)return mix(rgb,[0,0,0],Math.min(.6,(L-.3)*1.1));
   if(dark&&L<.12)return mix(rgb,[255,255,255],.5);
   return '#'+rgb.map(c=>c.toString(16).padStart(2,'0')).join('');}
@@ -613,6 +615,7 @@ function lineHTML(m,P){
 }
 let MARK=false,skipPv=false,pvKeys=[],pvLast=-1;
 function mark(m,h){return MARK?`<span class="pvm${DEL.has(m._k)?' pvd':''}" data-k="${m._k}">${h}</span>`:h;}
+function nameAttr(base,col){return opts.styleMode==='css'?`style="${base}" STYLE="color:${col}!important"`:`style="${base};color:${col}!important"`;}
 function joinRun(run,P){
   const parts=[];
   for(const x of run){const r=x.extend&&x.extend.roll;
@@ -636,7 +639,7 @@ function sessionBody(s,P){
     if(m.type==='system'){out.push(`<div style="margin:10px 0 0;text-align:center;font-size:12.5px;color:${P.sub}">${mark(m,textHTML(m.text||''))}</div>`);i++;continue;}
     const narr=narrOf(m.name);
     if(m.channel==='info'){
-      const who=narr?'':`<b style="color:${readable(colorOf(m.name),P.dark)}">${esc(m.name)}</b> `;
+      const who=narr?'':`<span ${nameAttr('font-weight:700',readable(colorOf(m.name),P.dark))}>${esc(m.name)}</span> `;
       out.push(`<div style="margin:16px 0 0;padding:12px 16px;border:1px solid ${P.line};border-radius:8px;background:${P.box};font-size:14px;line-height:1.75;color:${P.fg}"><div style="font-size:11px;letter-spacing:.08em;color:${P.sub};margin-bottom:4px">${who}정보</div>${mark(m,textHTML(m.text||'')+rollHTML(m,P))}</div>`);
       i++;continue;
     }
@@ -651,7 +654,7 @@ function sessionBody(s,P){
       continue;
     }
     const col=readable(colorOf(m.name),P.dark);
-    out.push(`<div style="display:flex;gap:12px;margin-top:16px">${avatarHTML(m,P,col)}<div style="flex:1;min-width:0"><b style="font-size:14px;color:${col}">${esc(m.name||'')}</b>${badge(m,P)}${timeTag(m,P)}<br>${joinRun(run,P)}</div></div>`);
+    out.push(`<div style="display:flex;gap:12px;margin-top:16px">${avatarHTML(m,P,col)}<div style="flex:1;min-width:0"><span ${nameAttr('font-size:14px;font-weight:700',col)}>${esc(m.name||'')}</span>${badge(m,P)}${timeTag(m,P)}<br>${joinRun(run,P)}</div></div>`);
   }
   return out.join('\n');
 }
@@ -681,7 +684,7 @@ function introsHTML(P){
     const pic=isGM?'':src?`<img src="${esc(src)}" width="72" height="72" style="width:72px;height:72px;border-radius:12px;object-fit:cover;flex:none;margin:0">`
       :`<div style="width:72px;height:72px;border-radius:12px;background:${P.chip};color:${P.sub};text-align:center;line-height:72px;font-size:28px;font-weight:700;flex:none">${esc((x.name||x.role||'?').trim().slice(0,1))}</div>`;
     const role=x.role?`<span style="display:inline-block;margin-right:6px;padding:0 7px;border-radius:4px;background:${P.chip};color:${P.sub};font-size:11.5px;font-weight:600;vertical-align:2px">${esc(x.role)}</span>`:'';
-    return `<div style="display:flex;gap:14px;padding:14px 0;border-top:1px solid ${P.line}">${pic}<div style="flex:1;min-width:0">${role}<b style="font-size:16px;color:${c}">${esc(x.name||'')}</b>${(x.pl||'').trim()?`<span style="margin-left:8px;font-size:12.5px;color:${P.sub}">PL. ${esc(x.pl.trim())}</span>`:''}${x.text?`<div style="margin-top:4px;font-size:14px;line-height:1.75;color:${P.narr};white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere">${esc(x.text)}</div>`:''}</div></div>`;}).join('');
+    return `<div style="display:flex;gap:14px;padding:14px 0;border-top:1px solid ${P.line}">${pic}<div style="flex:1;min-width:0">${role}<span ${nameAttr('font-size:16px;font-weight:700',c)}>${esc(x.name||'')}</span>${(x.pl||'').trim()?`<span style="margin-left:8px;font-size:12.5px;color:${P.sub}">PL. ${esc(x.pl.trim())}</span>`:''}${x.text?`<div style="margin-top:4px;font-size:14px;line-height:1.75;color:${P.narr};white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere">${esc(x.text)}</div>`:''}</div></div>`;}).join('');
   return `<div style="margin:24px 0 0;text-align:left">${cards}</div>`;
 }
 function headerBlock(sess,P){
@@ -762,7 +765,7 @@ function classify(h){
 function withStyle(h){
   if(opts.styleMode!=='css')return h;
   const used=new Set(h.match(/\bccf[0-9a-z]+\b/g)||[]);let css='';
-  for(const [d,c] of REG.map)if(used.has(c))css+=`.${c}{${d.split(';').filter(x=>x.trim()).map(x=>x+'!important').join(';')}}`;
+  for(const [d,c] of REG.map)if(used.has(c))css+=`.${c}.${c}.${c}{${d.split(';').filter(x=>x.trim()).map(x=>x+'!important').join(';')}}`;
   if(opts.foldColorOn&&opts.fold==='tistory'&&h.includes('btn-toggle-moreless'))css+=`[data-ke-type=moreLess] .btn-toggle-moreless,[data-ke-type=moreLess] .btn-toggle-moreless:hover{color:${opts.foldColor}!important}`;
   return css?`<style>${css}</style>\n`+h:h;
 }
@@ -883,7 +886,7 @@ function bindOpt(id,kind){
 }
 ['fold','theme','narrAlign','embedMode','styleMode','foldColor','bgColor','blogBg'].forEach(i=>bindOpt(i,'str'));
 ['avSize','splitH','breakM','capKB'].forEach(i=>bindOpt(i,'num'));
-['group','showTime','showList','showDice','foldColorOn'].forEach(i=>bindOpt(i,'bool'));
+['group','showTime','showList','showDice','foldColorOn','fixNameColor'].forEach(i=>bindOpt(i,'bool'));
 $('title').oninput=()=>{fileState.title=$('title').value;persist();schedule();};
 $('subtitle').oninput=()=>{fileState.subtitle=$('subtitle').value;persist();schedule();};
 
