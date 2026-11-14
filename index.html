@@ -137,6 +137,10 @@ textarea.it{font:inherit;color:var(--fg);background:var(--bg);border:1px solid v
             </label>
             <label class="f" id="bgColorWrap" hidden>배경색<input type="color" id="bgColor" style="width:100%;height:36px;padding:2px;border:1px solid var(--line);border-radius:6px;background:var(--bg)"></label>
           </div>
+          <div class="row" style="align-items:center">
+            <label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="foldColorOn"> 접은글 제목 글씨색 바꾸기</label>
+            <input type="color" id="foldColor" aria-label="접은글 제목 글씨색" style="flex:0 0 48px;height:30px;padding:2px;border:1px solid var(--line);border-radius:6px;background:var(--bg)">
+          </div>
           <div class="row">
             <label class="f">나레이션 정렬
               <select id="narrAlign">
@@ -257,7 +261,7 @@ function persist(){try{localStorage.setItem(STORE,JSON.stringify(saved));}catch(
 saved.urls=saved.urls||{};saved.narr=saved.narr||{};saved.hide=saved.hide||{};saved.colors=saved.colors||{};
 saved.files=saved.files||{};saved.opts=saved.opts||{};
 
-const defaults={fold:'tistory',theme:'light',narrAlign:'left',avSize:44,group:true,showTime:false,showList:true,showDice:true,embedMode:'auto',bgColor:'#f6f1e7',blogBg:'#ffffff',splitH:6,breakM:60,capKB:5000,styleMode:'css'};
+const defaults={fold:'tistory',theme:'light',narrAlign:'left',avSize:44,group:true,showTime:false,showList:true,showDice:true,embedMode:'auto',bgColor:'#f6f1e7',blogBg:'#ffffff',splitH:6,breakM:60,capKB:5000,styleMode:'css',foldColorOn:false,foldColor:'#ffffff'};
 const opts=Object.assign({},defaults,saved.opts);
 delete opts.embed;
 if(!saved.capV2){if(opts.capKB===800)opts.capKB=5000;saved.capV2=1;}
@@ -604,7 +608,7 @@ function sessionBlock(s,P,piece){
   const simg=si?`<img src="${esc(si)}" style="display:block;width:100%;height:auto;margin:6px 0 4px;border-radius:8px">`:'';
   const inner=`<div style="padding:18px 18px 22px;background:${P.bg};border-radius:12px;font-family:${FONT};color:${P.fg};text-align:left;font-size:15px;line-height:1.75;word-break:keep-all;overflow-wrap:anywhere">${piece&&piece.i>1?'':meta}${simg}${sessionBody(s,P)}</div>`;
   if(opts.fold==='tistory')
-    return `<div data-ke-type="moreLess" data-text-more="${esc(label)}" data-text-less="닫기"><a class="btn-toggle-moreless">${esc(label)}</a>\n<div class="moreless-content">\n${inner}\n</div>\n</div>\n<p data-ke-size="size16">&nbsp;</p>`;
+    return `<div data-ke-type="moreLess" data-text-more="${esc(label)}" data-text-less="닫기"><a class="btn-toggle-moreless"${opts.foldColorOn?` STYLE="color:${opts.foldColor}"`:''}>${esc(label)}</a>\n<div class="moreless-content">\n${inner}\n</div>\n</div>\n<p data-ke-size="size16">&nbsp;</p>`;
   if(opts.fold==='details')
     return `<details style="margin:12px 0;border:1px solid ${P.line};border-radius:12px;background:${P.bg};font-family:${FONT}"><summary style="cursor:pointer;padding:12px 16px;font-weight:700;color:${P.fg}">${esc(label)}</summary>${inner}</details>`;
   return `<h3 style="margin:28px 0 10px;font-family:${FONT}">${esc(label)}</h3>${inner}`;
@@ -699,6 +703,7 @@ function withStyle(h){
   if(opts.styleMode!=='css')return h;
   const used=new Set(h.match(/\bccf[0-9a-z]+\b/g)||[]);let css='';
   for(const [d,c] of REG.map)if(used.has(c))css+=`.${c}{${d.split(';').filter(x=>x.trim()).map(x=>x+'!important').join(';')}}`;
+  if(opts.foldColorOn&&opts.fold==='tistory'&&h.includes('btn-toggle-moreless'))css+=`[data-ke-type=moreLess] .btn-toggle-moreless,[data-ke-type=moreLess] .btn-toggle-moreless:hover{color:${opts.foldColor}!important}`;
   return css?`<style>${css}</style>\n`+h:h;
 }
 let embedNow=false;
@@ -793,9 +798,9 @@ function bindOpt(id,kind){
     if(id==='avSize'){makeThumbs().then(render);}else schedule();
   });
 }
-['fold','theme','narrAlign','embedMode','styleMode','bgColor','blogBg'].forEach(i=>bindOpt(i,'str'));
+['fold','theme','narrAlign','embedMode','styleMode','foldColor','bgColor','blogBg'].forEach(i=>bindOpt(i,'str'));
 ['avSize','splitH','breakM','capKB'].forEach(i=>bindOpt(i,'num'));
-['group','showTime','showList','showDice'].forEach(i=>bindOpt(i,'bool'));
+['group','showTime','showList','showDice','foldColorOn'].forEach(i=>bindOpt(i,'bool'));
 $('title').oninput=()=>{fileState.title=$('title').value;persist();schedule();};
 $('subtitle').oninput=()=>{fileState.subtitle=$('subtitle').value;persist();schedule();};
 
