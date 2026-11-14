@@ -92,9 +92,15 @@ textarea.it{font:inherit;color:var(--fg);background:var(--bg);border:1px solid v
 .drow{display:grid;grid-template-columns:22px 44px minmax(0,7em) minmax(0,1fr);gap:6px;align-items:baseline;padding:4px 2px;border-bottom:1px solid var(--line);font-size:12.5px;cursor:pointer}
 .drow .t{color:var(--muted);font-variant-numeric:tabular-nums}
 .drow .n{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.drow .x{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drow .x{white-space:pre-wrap;overflow-wrap:anywhere}
 .drow.del .n,.drow.del .x{text-decoration:line-through;color:var(--muted)}
 .drow.del{background:var(--warn-soft)}
+#preview.editing{user-select:none;-webkit-user-select:none}
+#preview.editing .pvm{cursor:pointer;border-radius:3px;transition:background .1s}
+#preview.editing .pvm:hover{background:rgba(220,60,60,.14);outline:1px dashed rgba(220,60,60,.6)}
+#preview .pvd{text-decoration:line-through;opacity:.38;background:rgba(220,60,60,.12)}
+.editbar{display:none;padding:8px 12px;border-bottom:1px solid var(--line);font-size:12.5px;background:var(--warn-soft);color:var(--warn)}
+.editing-shell .editbar{display:block}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 16px;border-radius:999px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.show{opacity:1}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -259,8 +265,8 @@ textarea.it{font:inherit;color:var(--fg);background:var(--bg);border:1px solid v
         <details class="more"><summary>HTML 코드 직접 보기</summary><textarea id="code" readonly></textarea></details>
       </section>
       <div class="preview-shell">
-        <div class="cap"><span>미리보기 (접은글 제목을 누르면 펼쳐져요)</span><span style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><label style="display:flex;gap:6px;align-items:center">내 블로그 배경색 <input type="color" id="blogBg" aria-label="미리보기용 블로그 배경색" style="width:28px;height:22px;border:none;padding:0;background:none;cursor:pointer"></label><span id="pvInfo"></span></span></div>
-        <div id="preview"></div>
+        <div class="cap"><span style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span>미리보기</span><label style="display:flex;gap:6px;align-items:center;cursor:pointer;color:var(--fg);font-weight:600"><input type="checkbox" id="editMode"> 미리보기에서 지우기</label></span><span style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><label style="display:flex;gap:6px;align-items:center">내 블로그 배경색 <input type="color" id="blogBg" aria-label="미리보기용 블로그 배경색" style="width:28px;height:22px;border:none;padding:0;background:none;cursor:pointer"></label><span id="pvInfo"></span></span></div>
+        <div class="editbar">지울 줄을 누르면 줄이 그어지고 결과에서 빠져요. 다시 누르면 되살아나요. Shift를 누른 채 누르면 그 사이를 한꺼번에 처리해요.</div><div id="preview"></div>
       </div>
     </div>
   </div>
@@ -526,7 +532,7 @@ function buildDel(){
   const box=$('delList');
   const cap=1500;const rows=delRows.slice(0,cap);
   box.innerHTML=rows.map((m,i)=>{const r=m.extend&&m.extend.roll;const t=(m.text||'')+(r?' 🎲 '+(r.result||''):'');
-    return `<label class="drow${DEL.has(m._k)?' del':''}" data-i="${i}"><input type="checkbox" ${DEL.has(m._k)?'checked':''} aria-label="이 메시지 지우기"><span class="t">${D.noTime?'':fmtTime(m.createdAt)}</span><span class="n" style="color:${readable(colorOf(m.name),document.documentElement.matches('[data-theme=dark]')||(!document.documentElement.matches('[data-theme=light]')&&matchMedia('(prefers-color-scheme: dark)').matches))}">${esc(m.type==='system'?'시스템':m.name||'-')}</span><span class="x">${esc(t.replace(/\s+/g,' ').slice(0,160))}</span></label>`;}).join('')+(delRows.length>cap?`<p class="hint">처음 ${cap}개만 보여요. 「찾기」로 범위를 좁혀 주세요.</p>`:'');
+    return `<label class="drow${DEL.has(m._k)?' del':''}" data-i="${i}"><input type="checkbox" ${DEL.has(m._k)?'checked':''} aria-label="이 메시지 지우기"><span class="t">${D.noTime?'':fmtTime(m.createdAt)}</span><span class="n" style="color:${readable(colorOf(m.name),document.documentElement.matches('[data-theme=dark]')||(!document.documentElement.matches('[data-theme=light]')&&matchMedia('(prefers-color-scheme: dark)').matches))}">${esc(m.type==='system'?'시스템':m.name||'-')}</span><span class="x">${esc(t)}</span></label>`;}).join('')+(delRows.length>cap?`<p class="hint">처음 ${cap}개만 보여요. 「찾기」로 범위를 좁혀 주세요.</p>`:'');
   const total=DEL.size;
   $('delInfo').textContent=total?`지운 메시지 ${total.toLocaleString()}개`:'지운 메시지 없음';
   delLastIdx=-1;
@@ -605,12 +611,16 @@ function lineHTML(m,P){
   if(r)return `<div style="margin:2px 0;font-size:13px;color:${P.sub}">${textHTML(m.text||'')}</div>${rollHTML(m,P)}`;
   return `<div style="margin:1px 0;font-size:15px;line-height:1.75;color:${P.fg};overflow-wrap:anywhere;word-break:keep-all">${textHTML(m.text||'')}</div>`;
 }
+let MARK=false,skipPv=false,pvKeys=[],pvLast=-1;
+function mark(m,h){return MARK?`<span class="pvm${DEL.has(m._k)?' pvd':''}" data-k="${m._k}">${h}</span>`:h;}
 function joinRun(run,P){
   const parts=[];
   for(const x of run){const r=x.extend&&x.extend.roll;
-    if(r&&opts.showDice)parts.push(`${x.text?`<span style="font-size:13px;color:${P.sub}">${textHTML(x.text)}</span><br>`:''}${rollHTML(x,P)}`);
-    else if(r)parts.push(textHTML(x.text||r.result||''));
-    else parts.push(textHTML(x.text||''));}
+    let h;
+    if(r&&opts.showDice)h=`${x.text?`<span style="font-size:13px;color:${P.sub}">${textHTML(x.text)}</span><br>`:''}${rollHTML(x,P)}`;
+    else if(r)h=textHTML(x.text||r.result||'');
+    else h=textHTML(x.text||'');
+    parts.push(mark(x,h));}
   return parts.join('<br>');
 }
 function avatarHTML(m,P,color){
@@ -623,11 +633,11 @@ function sessionBody(s,P){
   const out=[];let i=0;const ms=s.msgs;
   while(i<ms.length){
     const m=ms[i];
-    if(m.type==='system'){out.push(`<div style="margin:10px 0 0;text-align:center;font-size:12.5px;color:${P.sub}">${textHTML(m.text||'')}</div>`);i++;continue;}
+    if(m.type==='system'){out.push(`<div style="margin:10px 0 0;text-align:center;font-size:12.5px;color:${P.sub}">${mark(m,textHTML(m.text||''))}</div>`);i++;continue;}
     const narr=narrOf(m.name);
     if(m.channel==='info'){
       const who=narr?'':`<b style="color:${readable(colorOf(m.name),P.dark)}">${esc(m.name)}</b> `;
-      out.push(`<div style="margin:16px 0 0;padding:12px 16px;border:1px solid ${P.line};border-radius:8px;background:${P.box};font-size:14px;line-height:1.75;color:${P.fg}"><div style="font-size:11px;letter-spacing:.08em;color:${P.sub};margin-bottom:4px">${who}정보</div>${textHTML(m.text||'')}${rollHTML(m,P)}</div>`);
+      out.push(`<div style="margin:16px 0 0;padding:12px 16px;border:1px solid ${P.line};border-radius:8px;background:${P.box};font-size:14px;line-height:1.75;color:${P.fg}"><div style="font-size:11px;letter-spacing:.08em;color:${P.sub};margin-bottom:4px">${who}정보</div>${mark(m,textHTML(m.text||'')+rollHTML(m,P))}</div>`);
       i++;continue;
     }
     // collect a run of same speaker
@@ -784,7 +794,17 @@ function render(){
   const capk=opts.capKB||5000;sz.classList.toggle('big',kb>capk);
   if(kb>capk)sz.textContent+=' · 글 하나에 다 안 들어가서 아래처럼 나눠 올려야 해요';
   $('code').value=all;
-  const pv=$('preview');pv.style.background=opts.blogBg;pv.style.color=lum(hexRgb(opts.blogBg))<.3?'#e4e4ea':'#222';pv.innerHTML=all;
+  const pv=$('preview');pv.style.background=opts.blogBg;pv.style.color=lum(hexRgb(opts.blogBg))<.3?'#e4e4ea':'#222';
+  const editing=$('editMode').checked;pv.classList.toggle('editing',editing);pv.parentNode.classList.toggle('editing-shell',editing);
+  if(skipPv){skipPv=false;}
+  else if(editing){
+    MARK=true;const embedWas=embedNow;
+    const ps2=sessionsOf(vis);let n2=0;ps2.forEach(x=>{if(!x.off)x.no=++n2;});
+    const ph=classify(headerBlock(ps2,P))+ps2.filter(x=>!x.off).map(x=>classify(sessionBlock(x,P))).join('');
+    MARK=false;embedNow=embedWas;
+    pvKeys=vis.map(m=>m._k);pvLast=-1;
+    const st=pv.scrollTop;pv.innerHTML=withStyle(ph).replace(/data-ke-type="moreLess"/g,'data-ke-type="moreLess" class="open"');pv.scrollTop=st;
+  }else pv.innerHTML=all;
   $('bgColorWrap').hidden=opts.theme!=='custom';
   $('pvInfo').textContent=`${blocks.length}회차 · 메시지 ${msgs.length.toLocaleString()}개`;
   const ps=$('persess');ps.innerHTML='';
@@ -837,7 +857,18 @@ $('dl').onclick=()=>{
   a.download=fileSafe(fileState.title||'log')+'.html';document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);
 };
-$('preview').addEventListener('click',e=>{const a=e.target.closest('.btn-toggle-moreless');if(a){e.preventDefault();a.parentNode.classList.toggle('open');}});
+$('preview').addEventListener('click',e=>{
+  const a=e.target.closest('.btn-toggle-moreless');if(a){e.preventDefault();a.parentNode.classList.toggle('open');return;}
+  if(!$('editMode').checked)return;
+  const el=e.target.closest('.pvm');if(!el)return;e.preventDefault();
+  const k=el.dataset.k;const on=!DEL.has(k);const idx=pvKeys.indexOf(k);
+  let keys=[k];
+  if(e.shiftKey&&pvLast>=0&&idx>=0){const a2=Math.min(pvLast,idx),b2=Math.max(pvLast,idx);keys=pvKeys.slice(a2,b2+1);}
+  const pv=$('preview');
+  keys.forEach(x=>{if(on)DEL.add(x);else DEL.delete(x);pv.querySelectorAll(`.pvm[data-k="${CSS.escape(x)}"]`).forEach(n=>n.classList.toggle('pvd',on));});
+  pvLast=idx;saveDel();delSig='';skipPv=true;schedule();
+});
+$('editMode').onchange=()=>{render();};
 
 /* ---------- option wiring ---------- */
 function bindOpt(id,kind){
