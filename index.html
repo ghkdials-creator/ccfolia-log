@@ -89,6 +89,12 @@ details.more summary{cursor:pointer;color:var(--muted);font-size:12.5px;margin-t
 .intro{border:1px solid var(--line);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:6px}
 .intro .r{display:grid;grid-template-columns:70px minmax(0,1fr) minmax(0,.8fr) auto;gap:6px}
 textarea.it{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 9px;width:100%;min-height:64px;resize:vertical}
+.drow{display:grid;grid-template-columns:22px 44px minmax(0,7em) minmax(0,1fr);gap:6px;align-items:baseline;padding:4px 2px;border-bottom:1px solid var(--line);font-size:12.5px;cursor:pointer}
+.drow .t{color:var(--muted);font-variant-numeric:tabular-nums}
+.drow .n{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drow .x{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drow.del .n,.drow.del .x{text-decoration:line-through;color:var(--muted)}
+.drow.del{background:var(--warn-soft)}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 16px;border-radius:999px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.show{opacity:1}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -218,11 +224,22 @@ textarea.it{font:inherit;color:var(--fg);background:var(--bg);border:1px solid v
         <div class="total" style="margin-top:12px"><span>총 플레이 시간</span><b id="totalTxt">-</b></div>
         <div class="stack" id="sessions" style="margin-top:12px"></div>
       </section>
+
+      <section class="card">
+        <h2><b>8</b> 로그 일부 지우기</h2>
+        <div class="row" style="align-items:flex-end">
+          <label class="f">회차<select id="delSess"></select></label>
+          <label class="f">찾기<input type="text" id="delFind" placeholder="이름이나 내용으로 거르기"></label>
+        </div>
+        <div class="out-bar" style="margin-top:8px"><span class="size" id="delInfo"></span><button type="button" class="sm" id="delRestoreSess">이 회차 모두 되살리기</button><button type="button" class="sm" id="delRestoreAll">전부 되살리기</button></div>
+        <div class="scroll" id="delList" style="margin-top:8px;max-height:420px"></div>
+        <p class="hint">지울 메시지를 체크하면 결과에서 빠져요. Shift를 누른 채 체크하면 그 사이를 한꺼번에 체크해요. 지운 메시지는 이 브라우저에 기억되고, 언제든 체크를 풀면 되살아나요.</p>
+      </section>
     </div>
 
     <div class="col">
       <section class="card">
-        <h2><b>8</b> 결과</h2>
+        <h2><b>9</b> 결과</h2>
         <div class="out-bar">
           <button type="button" class="primary" id="copyAll">전체 HTML 복사</button>
           <button type="button" id="copyHead">제목 · 총 시간만 복사</button>
@@ -325,6 +342,7 @@ function load(json,fileName,isSample,noTime){
   const sig=isSample?'sample':String(msgs[0].createdAt)+'_'+msgs.length;
   let sigBase=isSample?'sample':String(msgs[0].createdAt);
   if(noTime){let h=0;const str=msgs.slice(0,40).map(m=>m.name+m.text).join('|');for(let i=0;i<str.length;i++)h=(h*31+str.charCodeAt(i))|0;sigBase='html:'+h;}
+  msgs.forEach((m,i)=>{m._k=m.createdAt+':'+(m.name||'')+':'+strHash(String(m.text||'')+(m.extend&&m.extend.roll?m.extend.roll.result||'':''));});
   D={messages:msgs,images,isSample,noTime:!!noTime};
   document.querySelectorAll('.tm').forEach(e=>e.hidden=!!noTime);document.querySelectorAll('.nt').forEach(e=>e.hidden=!noTime);
   // per-file state keyed by first timestamp (later exports of the same room keep it)
@@ -336,6 +354,7 @@ function load(json,fileName,isSample,noTime){
     fs={title:guess,subtitle:'',channels:{},merged:[],excluded:[],titles:{}};
     if(!isSample)saved.files[sigBase]=fs;
   }
+  fs.deleted=fs.deleted||[];DEL=new Set(fs.deleted);
   fs.manual=fs.manual||{};fs.splitWord=fs.splitWord||'';
   fs.cover=fs.cover||'';fs.intros=fs.intros||[];fs.sessImgs=fs.sessImgs||{};
   fileState=fs;
@@ -354,7 +373,7 @@ function load(json,fileName,isSample,noTime){
   imgList=[...im.values()].filter(i=>i.src||i.pseudo).sort((a,b)=>b.count-a.count);
   thumbs={};
   $('title').value=fs.title;$('subtitle').value=fs.subtitle||'';$('cover').value=fs.cover;$('splitWord').value=fs.splitWord;buildIntros();
-  buildChannels();buildChars();buildImgs();
+  buildChannels();buildChars();buildImgs();delSessIdx=0;buildDel();
   makeThumbs().then(render);
   render();
   const st=$('status');
@@ -491,9 +510,40 @@ function iconSrc(m){
 }
 
 /* ---------- sessions ---------- */
-function included(){
-  return D.messages.filter(m=>fileState.channels[m.channel]!==false&&!saved.hide[m.name]);
+let delSig='';let DEL=new Set(),delSessIdx=0,delLastIdx=-1,delRows=[];
+function visibleMsgs(){return D.messages.filter(m=>fileState.channels[m.channel]!==false&&!saved.hide[m.name]);}
+function included(){return visibleMsgs().filter(m=>!DEL.has(m._k));}
+function saveDel(){fileState.deleted=[...DEL];persist();}
+function delSessions(){return sessionsOf(visibleMsgs());}
+function buildDel(){
+  if(!D)return;
+  const ss=delSessions();const sel=$('delSess');
+  if(delSessIdx>=ss.length)delSessIdx=0;
+  sel.innerHTML=ss.map((s,i)=>{const n=s.msgs.filter(m=>DEL.has(m._k)).length;return `<option value="${i}">${i+1}번째 · ${esc(sDate(s)||'')} (${s.msgs.length.toLocaleString()}개${n?`, ${n}개 지움`:''})</option>`;}).join('');
+  sel.value=String(delSessIdx);
+  const s=ss[delSessIdx];const q=$('delFind').value.trim().toLowerCase();
+  delRows=s?s.msgs.filter(m=>!q||(m.name+' '+(m.text||'')).toLowerCase().includes(q)):[];
+  const box=$('delList');
+  const cap=1500;const rows=delRows.slice(0,cap);
+  box.innerHTML=rows.map((m,i)=>{const r=m.extend&&m.extend.roll;const t=(m.text||'')+(r?' 🎲 '+(r.result||''):'');
+    return `<label class="drow${DEL.has(m._k)?' del':''}" data-i="${i}"><input type="checkbox" ${DEL.has(m._k)?'checked':''} aria-label="이 메시지 지우기"><span class="t">${D.noTime?'':fmtTime(m.createdAt)}</span><span class="n" style="color:${readable(colorOf(m.name),document.documentElement.matches('[data-theme=dark]')||(!document.documentElement.matches('[data-theme=light]')&&matchMedia('(prefers-color-scheme: dark)').matches))}">${esc(m.type==='system'?'시스템':m.name||'-')}</span><span class="x">${esc(t.replace(/\s+/g,' ').slice(0,160))}</span></label>`;}).join('')+(delRows.length>cap?`<p class="hint">처음 ${cap}개만 보여요. 「찾기」로 범위를 좁혀 주세요.</p>`:'');
+  const total=DEL.size;
+  $('delInfo').textContent=total?`지운 메시지 ${total.toLocaleString()}개`:'지운 메시지 없음';
+  delLastIdx=-1;
 }
+$('delList').addEventListener('click',e=>{
+  const cb=e.target.closest('input[type=checkbox]');if(!cb)return;
+  const row=cb.closest('.drow');const i=+row.dataset.i;const on=cb.checked;
+  const from=e.shiftKey&&delLastIdx>=0?Math.min(delLastIdx,i):i,to=e.shiftKey&&delLastIdx>=0?Math.max(delLastIdx,i):i;
+  const rows=$('delList').querySelectorAll('.drow');
+  for(let k=from;k<=to;k++){const m=delRows[k];if(!m)continue;if(on)DEL.add(m._k);else DEL.delete(m._k);
+    const r=rows[k];if(r){r.classList.toggle('del',on);r.querySelector('input').checked=on;}}
+  delLastIdx=i;saveDel();$('delInfo').textContent=DEL.size?`지운 메시지 ${DEL.size.toLocaleString()}개`:'지운 메시지 없음';schedule();
+});
+$('delSess').onchange=()=>{delSessIdx=+$('delSess').value;buildDel();};
+let delT=null;$('delFind').oninput=()=>{clearTimeout(delT);delT=setTimeout(buildDel,250);};
+$('delRestoreSess').onclick=()=>{const s=delSessions()[delSessIdx];if(s)s.msgs.forEach(m=>DEL.delete(m._k));saveDel();buildDel();schedule();toast('이 회차의 지운 메시지를 되살렸어요');};
+$('delRestoreAll').onclick=()=>{DEL.clear();saveDel();buildDel();schedule();toast('지운 메시지를 모두 되살렸어요');};
 function sessionsOf(msgs){
   const gap=opts.splitH*3600e3,brk=opts.breakM*60e3;
   const raw=[];let cur=null;const kw=(fileState.splitWord||'').trim();
@@ -711,7 +761,9 @@ function schedule(){clearTimeout(timer);timer=setTimeout(render,180);}
 function render(){
   if(!D)return;
   const P=palette();
-  const msgs=included();
+  const vis=visibleMsgs();const msgs=vis.filter(m=>!DEL.has(m._k));
+  const dsig=[D.messages.length,vis.length,opts.splitH,fileState.splitWord||'',(fileState.merged||[]).join(',')].join('|');
+  if(dsig!==delSig){delSig=dsig;buildDel();}
   const sess=sessionsOf(msgs);
   drawSessions(sess);
   const build=()=>{REG={map:new Map(),n:0};const head=classify(headerBlock(sess,P));const blocks=sess.filter(s=>!s.off).map(s=>({s,html:classify(sessionBlock(s,P))}));return {head,blocks,all:withStyle(head+'\n'+blocks.map(b=>b.html).join('\n'))};};
