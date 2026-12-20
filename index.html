@@ -777,7 +777,7 @@ function classify(h){
 function withStyle(h){
   if(opts.styleMode!=='css')return h;
   const used=new Set(h.match(/\bccf[0-9a-z]+\b/g)||[]);let css='';
-  for(const [d,c] of REG.map)if(used.has(c))css+=`.${c}.${c}.${c}{${d.split(';').filter(x=>x.trim()).map(x=>x+'!important').join(';')}}`;
+  for(const [d,c] of REG.map)if(used.has(c))css+=`.${c}.${c}.${c}{${d.split(/;(?![^(]*\))/).filter(x=>x.trim()).map(x=>x+'!important').join(';')}}`;
   if(opts.foldColorOn&&opts.fold==='tistory'&&h.includes('btn-toggle-moreless'))css+=`[data-ke-type=moreLess] .btn-toggle-moreless,[data-ke-type=moreLess] .btn-toggle-moreless:hover{color:${opts.foldColor}!important}`;
   return css?`<style>${css}</style>\n`+h:h;
 }
