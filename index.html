@@ -172,6 +172,9 @@ textarea.it{font:inherit;color:var(--fg);background:var(--bg);border:1px solid v
         <div class="checks">
           <label><input type="checkbox" id="group"> 같은 사람이 연달아 말하면 프로필을 한 번만 표시</label>
           <label><input type="checkbox" id="showTime"> 메시지마다 시각 표시</label>
+          <label><input type="checkbox" id="showTitle"> 제목 칸에 제목·부제 표시</label>
+          <label><input type="checkbox" id="showTotal"> 제목 칸에 총 플레이 시간·회차 수 표시</label>
+          <label><input type="checkbox" id="showRange"> 제목 칸에 날짜(시작 ~ 끝) 표시</label>
           <label><input type="checkbox" id="showList"> 제목 아래에 회차별 플레이 시간 목록 표시</label>
           <label><input type="checkbox" id="showDice"> 주사위 결과 표시</label>
           <label><input type="checkbox" id="hideNoImg"> 이미지가 없으면 첫 글자 칸 없이 이름과 대사만 표시</label>
@@ -286,7 +289,7 @@ function persist(){try{localStorage.setItem(STORE,JSON.stringify(saved));}catch(
 saved.urls=saved.urls||{};saved.narr=saved.narr||{};saved.hide=saved.hide||{};saved.colors=saved.colors||{};
 saved.files=saved.files||{};saved.opts=saved.opts||{};
 
-const defaults={fold:'tistory',theme:'light',narrAlign:'left',avSize:44,group:true,showTime:false,showList:true,showDice:true,hideNoImg:true,embedMode:'auto',bgColor:'#f6f1e7',blogBg:'#ffffff',splitH:6,breakM:60,capKB:5000,styleMode:'css',fixNameColor:false,foldColorOn:false,foldColor:'#ffffff'};
+const defaults={fold:'tistory',theme:'light',narrAlign:'left',avSize:44,group:true,showTime:false,showTitle:true,showTotal:true,showRange:true,showList:true,showDice:true,hideNoImg:true,embedMode:'auto',bgColor:'#f6f1e7',blogBg:'#ffffff',splitH:6,breakM:60,capKB:5000,styleMode:'css',fixNameColor:false,foldColorOn:false,foldColor:'#ffffff'};
 const opts=Object.assign({},defaults,saved.opts);
 delete opts.embed;
 if(!saved.capV2){if(opts.capKB===800)opts.capKB=5000;saved.capV2=1;}
@@ -704,10 +707,15 @@ function headerBlock(sess,P){
   const range=!on.length?'':D.noTime?[...new Set([sDate(on[0]),sDate(on[on.length-1])].filter(Boolean))].map(esc).join(' ~ '):`${fmtDate(on[0].start)} ~ ${fmtDate(on[on.length-1].end)}`;
   const list=opts.showList&&on.length>1?`<div style="margin:16px auto 0;max-width:420px;font-size:13px;color:${P.sub};line-height:1.9;text-align:left">${on.map(s=>`<div style="display:flex;justify-content:space-between;gap:12px;border-bottom:1px dashed ${P.line}"><span>${esc((fileState.titles[s.start]||'').trim()||s.no+'회차')}${sDate(s)?' · '+esc(sDate(s)):''}</span><span>${fmtDur(s.dur)}</span></div>`).join('')}</div>`:'';
   const cover=fileState.cover?`<img src="${esc(fileState.cover)}" style="display:block;width:100%;height:auto;margin:0 0 22px;border-radius:8px">`:'';
+  const title=opts.showTitle?`<div style="font-size:24px;font-weight:700;line-height:1.4;word-break:keep-all">${esc(fileState.title||'')}</div>${sub}`:'';
+  const tot=opts.showTotal?`<div style="display:inline-block;margin-top:${title?16:0}px;padding:6px 16px;border-radius:999px;background:${P.chip};font-size:14px;color:${P.fg}">총 플레이 시간 <b>${fmtDur(total)}</b> · ${on.length}회차</div>`:'';
+  const rng=opts.showRange&&range?`<div style="margin-top:${title||tot?8:0}px;font-size:12.5px;color:${P.sub}">${range}</div>`:'';
+  const body=cover+title+tot+rng+list+introsHTML(P);
+  if(!body)return '';
   return `<div style="margin:0 0 20px;padding:${cover?'20px':'28px'} 20px 24px;background:${P.bg};border:1px solid ${P.line};border-radius:12px;text-align:center;font-family:${FONT};color:${P.fg}">${cover}
-<div style="font-size:24px;font-weight:700;line-height:1.4;word-break:keep-all">${esc(fileState.title||'')}</div>${sub}
-<div style="display:inline-block;margin-top:16px;padding:6px 16px;border-radius:999px;background:${P.chip};font-size:14px;color:${P.fg}">총 플레이 시간 <b>${fmtDur(total)}</b> · ${on.length}회차</div>
-${range?`<div style="margin-top:8px;font-size:12.5px;color:${P.sub}">${range}</div>`:''}${list}${introsHTML(P)}
+${title}
+${tot}
+${rng}${list}${introsHTML(P)}
 </div>`;
 }
 
@@ -896,7 +904,7 @@ function bindOpt(id,kind){
 }
 ['fold','theme','narrAlign','embedMode','styleMode','foldColor','bgColor','blogBg'].forEach(i=>bindOpt(i,'str'));
 ['avSize','splitH','breakM','capKB'].forEach(i=>bindOpt(i,'num'));
-['group','showTime','showList','showDice','hideNoImg','foldColorOn','fixNameColor'].forEach(i=>bindOpt(i,'bool'));
+['group','showTime','showTitle','showTotal','showRange','showList','showDice','hideNoImg','foldColorOn','fixNameColor'].forEach(i=>bindOpt(i,'bool'));
 $('title').oninput=()=>{fileState.title=$('title').value;persist();schedule();};
 $('subtitle').oninput=()=>{fileState.subtitle=$('subtitle').value;persist();schedule();};
 
