@@ -174,7 +174,7 @@ textarea.it{font:inherit;color:var(--fg);background:var(--bg);border:1px solid v
           <label><input type="checkbox" id="showTime"> 메시지마다 시각 표시</label>
           <label><input type="checkbox" id="showList"> 제목 아래에 회차별 플레이 시간 목록 표시</label>
           <label><input type="checkbox" id="showDice"> 주사위 결과 표시</label>
-          <label><input type="checkbox" id="hideNoImg"> 이미지가 없는 캐릭터는 프로필 칸 없이 표시</label>
+          <label><input type="checkbox" id="hideNoImg"> 이미지가 없으면 첫 글자 칸 없이 이름과 대사만 표시</label>
           <label><input type="checkbox" id="fixNameColor"> 배경에 비해 너무 밝거나 어두운 이름 색을 자동으로 보정</label>
         </div>
       </section>
@@ -216,7 +216,7 @@ textarea.it{font:inherit;color:var(--fg);background:var(--bg);border:1px solid v
           </select>
         </label>
         <p class="hint" id="embedNote" hidden></p>
-        <p class="hint">티스토리는 HTML 안에 직접 넣은 이미지 때문에 글 저장에 실패해요. 그래서 이미지를 한 번 업로드해서 주소를 받아 와야 해요.<br>① 아래 「이미지 모두 저장」으로 그림을 받고 ② 티스토리 새 글(임시 글)에 사진으로 올린 뒤 ③ 올라간 사진을 마우스 오른쪽 클릭 → 「이미지 주소 복사」해서 해당 칸에 붙여넣으세요. 주소가 없는 인물은 이름 첫 글자로 표시돼요(로그에 이미지가 아예 없는 캐릭터는 「이미지가 없는 캐릭터는 프로필 칸 없이 표시」를 켜면 칸 없이 나와요). 입력한 주소는 이 브라우저에 기억돼서 다음 로그에도 자동으로 쓰여요.</p>
+        <p class="hint">티스토리는 HTML 안에 직접 넣은 이미지 때문에 글 저장에 실패해요. 그래서 이미지를 한 번 업로드해서 주소를 받아 와야 해요.<br>① 아래 「이미지 모두 저장」으로 그림을 받고 ② 티스토리 새 글(임시 글)에 사진으로 올린 뒤 ③ 올라간 사진을 마우스 오른쪽 클릭 → 「이미지 주소 복사」해서 해당 칸에 붙여넣으세요. 주소가 없는 인물은 이름 첫 글자로 표시돼요(「이미지가 없으면 첫 글자 칸 없이 이름과 대사만 표시」를 켜 두면 칸 없이 나와요). 입력한 주소는 이 브라우저에 기억돼서 다음 로그에도 자동으로 쓰여요.</p>
         <div class="row" style="margin-top:8px"><button type="button" id="saveAll">이미지 모두 저장</button></div>
         <div id="imgs" class="scroll" style="margin-top:6px"></div>
       </section>
@@ -518,8 +518,6 @@ function makeThumbs(){
     img.onerror=()=>{res();};img.src=it.src;
   })));
 }
-/* 로그에 이미지가 아예 없고 주소도 입력하지 않은 캐릭터 */
-function noImage(k){return !k||(!saved.urls[k]&&!/^(https?:)?\/\//.test(k)&&!(D.images&&D.images[k]));}
 function iconSrc(m){
   const k=m.iconImage;if(!k)return null;
   if(saved.urls[k])return saved.urls[k];
@@ -639,7 +637,7 @@ function joinRun(run,P){
 }
 function avatarHTML(m,P,color){
   const s=opts.avSize,src=iconSrc(m);
-  if(!src&&opts.hideNoImg&&noImage(m.iconImage))return '';
+  if(!src&&opts.hideNoImg)return '';
   if(src&&opts.styleMode==='css'&&src.startsWith('data:'))return `<span style="display:block;width:${s}px;height:${s}px;border-radius:10px;flex:none;margin-top:2px;background:url('${src}') center/cover"></span>`;
   if(src)return `<img src="${esc(src)}" width="${s}" height="${s}" style="width:${s}px;height:${s}px;border-radius:10px;object-fit:cover;flex:none;margin:2px 0 0">`;
   return `<div style="width:${s}px;height:${s}px;border-radius:10px;background:${color};color:#fff;text-align:center;line-height:${s}px;font-size:${Math.round(s*.42)}px;font-weight:700;flex:none;margin-top:2px">${esc((m.name||'?').slice(0,1))}</div>`;
@@ -693,7 +691,7 @@ function introsHTML(P){
   if(!list.length)return '';
   const cards=list.map(x=>{
     const isGM=/^(GM|KP)$/i.test((x.role||'').trim());const src=isGM?'':(x.img||profileUrl(x.name));const c=readable(colorOf(nm(x.name)),P.dark);
-    const pic=isGM||(!src&&opts.hideNoImg&&!x.img&&noImage((D.messages.find(y=>y.name===nm(x.name)&&y.iconImage)||{}).iconImage))?'':src?`<img src="${esc(src)}" width="72" height="72" style="width:72px;height:72px;border-radius:12px;object-fit:cover;flex:none;margin:0">`
+    const pic=isGM||(!src&&opts.hideNoImg)?'':src?`<img src="${esc(src)}" width="72" height="72" style="width:72px;height:72px;border-radius:12px;object-fit:cover;flex:none;margin:0">`
       :`<div style="width:72px;height:72px;border-radius:12px;background:${P.chip};color:${P.sub};text-align:center;line-height:72px;font-size:28px;font-weight:700;flex:none">${esc((x.name||x.role||'?').trim().slice(0,1))}</div>`;
     const role=x.role?`<span style="display:inline-block;margin-right:6px;padding:0 7px;border-radius:4px;background:${P.chip};color:${P.sub};font-size:11.5px;font-weight:600;vertical-align:2px">${esc(x.role)}</span>`:'';
     return `<div style="display:flex;gap:14px;padding:14px 0;border-top:1px solid ${P.line}">${pic}<div style="flex:1;min-width:0">${role}<span ${nameAttr('font-size:16px;font-weight:700',c)}>${esc(x.name||'')}</span>${(x.pl||'').trim()?`<span style="margin-left:8px;font-size:12.5px;color:${P.sub}">PL. ${esc(x.pl.trim())}</span>`:''}${x.text?`<div style="margin-top:4px;font-size:14px;line-height:1.75;color:${P.narr};white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere">${esc(x.text)}</div>`:''}</div></div>`;}).join('');
